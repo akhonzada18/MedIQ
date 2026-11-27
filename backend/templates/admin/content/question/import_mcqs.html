@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div style="max-width: 720px;">
+  <p>
+    Upload a <strong>.csv</strong> or <strong>.xlsx</strong> file to import MCQs into Med IQ.
+    Imported questions are never auto-published and missing answers or references are never fabricated.
+  </p>
+  <p>
+    <a class="button" href="{% url 'admin:content_question_import_template' %}">
+      Download CSV Template
+    </a>
+  </p>
+  <form method="post" enctype="multipart/form-data" style="margin-top: 20px;">
+    {% csrf_token %}
+    <table>
+      {{ form.as_table }}
+    </table>
+    <div style="margin-top: 16px;">
+      <button type="submit" class="default">Run Bulk Import</button>
+      <a href="{% url 'admin:content_question_changelist' %}" class="button cancel-link" style="margin-left: 8px;">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Med IQ",
+    "slug": "mediq",
+    "scheme": "mediq",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mediq.app"
+    },
+    "android": {
+      "package": "com.mediq.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}
