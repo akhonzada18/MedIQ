@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { getDeviceId, getDeviceName } from "../security/device";
 
 const API_BASE =
   process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
@@ -9,6 +10,11 @@ const REFRESH_KEY = "mediq_refresh_token";
 
 let memoryAccess: string | null = null;
 let memoryRefresh: string | null = null;
+let onSessionRevoked: ((message: string) => void) | null = null;
+
+export function setSessionRevokedHandler(handler: (message: string) => void) {
+  onSessionRevoked = handler;
+}
 
 async function storageSet(key: string, value: string) {
   if (Platform.OS === "web") {
@@ -55,33 +61,45 @@ export async function getAccessToken(): Promise<string | null> {
   return memoryAccess;
 }
 
-async function tryRefreshToken(): Promise<string | null> {
+async function tryRefreshToken(): Promise<{ access: string | null; revokedMessage?: string }> {
   const refresh = memoryRefresh || (await storageGet(REFRESH_KEY));
-  if (!refresh) return null;
+  if (!refresh) return { access: null };
 
   const res = await fetch(`${API_BASE}/auth/refresh/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh }),
   });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+
   if (!res.ok) {
     await clearTokens();
-    return null;
+    if (data?.code === "device_session_revoked") {
+      return {
+        access: null,
+        revokedMessage:
+          data.detail ||
+          "Your account was signed in on another device. Only one active device is allowed.",
+      };
+    }
+    return { access: null };
   }
-  const data = await res.json();
-  if (data.access) {
+  if (data?.access) {
     await saveTokens(data.access, data.refresh || refresh);
-    return data.access;
+    return { access: data.access };
   }
-  return null;
+  return { access: null };
 }
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
   payload: unknown;
-  constructor(status: number, message: string, payload?: unknown) {
+  constructor(status: number, message: string, payload?: unknown, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
     this.payload = payload;
   }
 }
@@ -92,9 +110,13 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { skipAuth, headers, ...rest } = options;
   const token = skipAuth ? null : await getAccessToken();
+  const deviceId = await getDeviceId();
+  const deviceName = getDeviceName();
 
   const buildHeaders = (authToken: string | null): Record<string, string> => ({
     "Content-Type": "application/json",
+    "X-Device-Id": deviceId,
+    "X-Device-Name": deviceName,
     ...(headers as Record<string, string>),
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
   });
@@ -105,11 +127,27 @@ export async function apiRequest<T>(
   });
 
   if (response.status === 401 && !skipAuth) {
-    const newAccess = await tryRefreshToken();
-    if (newAccess) {
+    const clonedText = await response.clone().text();
+    const clonedPayload = clonedText ? JSON.parse(clonedText) : null;
+
+    if (clonedPayload?.code === "device_session_revoked") {
+      await clearTokens();
+      const msg =
+        clonedPayload.detail ||
+        "Your account was signed in on another device. Only one active device is allowed.";
+      onSessionRevoked?.(msg);
+      throw new ApiError(401, msg, clonedPayload, "device_session_revoked");
+    }
+
+    const refreshed = await tryRefreshToken();
+    if (refreshed.revokedMessage) {
+      onSessionRevoked?.(refreshed.revokedMessage);
+      throw new ApiError(401, refreshed.revokedMessage, null, "device_session_revoked");
+    }
+    if (refreshed.access) {
       response = await fetch(`${API_BASE}${path}`, {
         ...rest,
-        headers: buildHeaders(newAccess),
+        headers: buildHeaders(refreshed.access),
       });
     }
   }
@@ -125,7 +163,7 @@ export async function apiRequest<T>(
     const message =
       (payload && (payload.detail || payload.message)) ||
       `Request failed with status ${response.status}`;
-    throw new ApiError(response.status, String(message), payload);
+    throw new ApiError(response.status, String(message), payload, payload?.code);
   }
 
   return payload as T;

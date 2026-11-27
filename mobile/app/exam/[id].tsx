@@ -15,6 +15,7 @@ import { ExamSessionDetail, SessionQuestionItem } from "../../src/types/api";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { MCQCard } from "../../src/components/MCQCard";
 import { Card, PrimaryButton } from "../../src/components/UI";
+import { WatermarkOverlay } from "../../src/components/WatermarkOverlay";
 
 function formatClock(totalSeconds: number) {
   const safe = Math.max(0, totalSeconds);
@@ -226,10 +227,12 @@ export default function ExamRunnerScreen() {
     : null;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <WatermarkOverlay />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
+      >
       <View style={styles.topBar}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
@@ -374,7 +377,8 @@ export default function ExamRunnerScreen() {
           style={{ marginTop: 10 }}
         />
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

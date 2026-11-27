@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 import { useAuthStore } from "../src/store/authStore";
+import { useScreenProtection } from "../src/security/useScreenProtection";
 
 const queryClient = new QueryClient();
 
@@ -13,6 +14,8 @@ function RootNavigator() {
   const { user, isHydrated, hydrate } = useAuthStore();
   const segments = useSegments();
   const router = useRouter();
+
+  useScreenProtection(Boolean(user), segments.join("/") || "app");
 
   useEffect(() => {
     hydrate();

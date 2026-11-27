@@ -36,7 +36,7 @@ export default function TabsLayout() {
           title: "Med IQ",
           tabBarLabel: "Home",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
+            <Ionicons name="home-outline" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />
@@ -46,7 +46,7 @@ export default function TabsLayout() {
           title: "Practice & Exams",
           tabBarLabel: "Practice",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="medkit-outline" size={size} color={color} />
+            <Ionicons name="medkit-outline" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />
@@ -56,7 +56,7 @@ export default function TabsLayout() {
           title: "Theory & Notes",
           tabBarLabel: "Theory",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="book-outline" size={size} color={color} />
+            <Ionicons name="book-outline" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />
@@ -66,7 +66,7 @@ export default function TabsLayout() {
           title: "Bookmarks & Progress",
           tabBarLabel: "Library",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="stats-chart-outline" size={size} color={color} />
+            <Ionicons name="stats-chart-outline" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />

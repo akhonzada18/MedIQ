@@ -23,6 +23,8 @@ urlpatterns = [
     path("api/v1/", include("apps.taxonomy.urls")),
     path("api/v1/", include("apps.content.urls")),
     path("api/v1/", include("apps.practice.urls")),
+    path("api/v1/admin/", include("apps.content.admin_api")),
+    path("api/v1/admin/", include("apps.accounts.admin_api")),
 ]
 
 if settings.DEBUG:

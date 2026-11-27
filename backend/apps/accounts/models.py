@@ -39,6 +39,16 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(default=timezone.now)
 
+    # Single-device & subscription anti-sharing fields
+    active_device_id = models.CharField(max_length=128, blank=True, default="")
+    active_device_name = models.CharField(max_length=150, blank=True, default="")
+    active_session_nonce = models.CharField(max_length=64, blank=True, default="")
+    device_bound_at = models.DateTimeField(null=True, blank=True)
+    device_lock_enabled = models.BooleanField(
+        default=False,
+        help_text="When enabled, blocks logins from any device other than active_device_id until reset by an admin.",
+    )
+
     objects = UserManager()
 
     USERNAME_FIELD = "email"
@@ -85,3 +95,28 @@ class UserProfile(models.Model):
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
         UserProfile.objects.get_or_create(user=instance)
+
+
+class SecurityEvent(models.Model):
+    class EventType(models.TextChoices):
+        SCREENSHOT_ATTEMPT = "SCREENSHOT_ATTEMPT", "Screenshot Attempt"
+        DEVICE_SWITCH_BLOCKED = "DEVICE_SWITCH_BLOCKED", "Device Switch Blocked"
+        SESSION_REPLACED = "SESSION_REPLACED", "Previous Device Session Replaced"
+        DEVICE_RESET = "DEVICE_RESET", "Admin Device Reset"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="security_events"
+    )
+    event_type = models.CharField(max_length=32, choices=EventType.choices, db_index=True)
+    device_id = models.CharField(max_length=128, blank=True, default="")
+    device_name = models.CharField(max_length=150, blank=True, default="")
+    screen_name = models.CharField(max_length=120, blank=True, default="")
+    detail = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.email} · {self.event_type} ({self.created_at:%Y-%m-%d %H:%M})"

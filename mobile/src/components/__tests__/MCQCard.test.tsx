@@ -29,9 +29,9 @@ const sampleItem: SessionQuestionItem = {
 };
 
 describe("MCQCard", () => {
-  it("renders question stem and invokes onSelectOption", () => {
+  it("renders question stem and invokes onSelectOption", async () => {
     const onSelect = jest.fn();
-    const { getByText, queryByText } = render(
+    const { getByText, queryByText } = await render(
       <ThemeProvider>
         <MCQCard
           item={sampleItem}
@@ -46,11 +46,11 @@ describe("MCQCard", () => {
 
     expect(getByText(/MIQ-000001/)).toBeTruthy();
     expect(queryByText("Reference:")).toBeNull();
-    fireEvent.press(getByText("L-type calcium influx"));
+    await fireEvent.press(getByText("L-type calcium influx"));
     expect(onSelect).toHaveBeenCalledWith("opt-b");
   });
 
-  it("displays explanation and reference when revealed", () => {
+  it("displays explanation and reference when revealed", async () => {
     const revealed: SessionQuestionItem = {
       ...sampleItem,
       selected_option: "opt-b",
@@ -59,7 +59,7 @@ describe("MCQCard", () => {
       reference: "Medical Physiology",
     };
 
-    const { getByText } = render(
+    const { getByText } = await render(
       <ThemeProvider>
         <MCQCard
           item={revealed}

@@ -267,3 +267,163 @@ class TestMedIQBackend:
         )
         assert practice.status_code == 201
         assert practice.data["total_questions"] == detail["linked_question_count"]
+
+    def test_single_device_session_revocation_and_hard_device_lock(self):
+        from django.contrib.auth import get_user_model
+        from apps.accounts.models import SecurityEvent
+
+        User = get_user_model()
+
+        # Device A signs in
+        login_a = self.client.post(
+            "/api/v1/auth/login/",
+            {
+                "email": "student@mediq.local",
+                "password": "StudentPass123!",
+                "device_id": "dev-ios-aaa",
+                "device_name": "iOS (iPhone 15)",
+            },
+            format="json",
+        )
+        assert login_a.status_code == 200
+        token_a = login_a.data["access"]
+        refresh_a = login_a.data["refresh"]
+
+        # Device A can access /me/
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_a}")
+        assert self.client.get("/api/v1/me/").status_code == 200
+
+        # Device B signs in -> revokes Device A immediately
+        self.client.credentials()
+        login_b = self.client.post(
+            "/api/v1/auth/login/",
+            {
+                "email": "student@mediq.local",
+                "password": "StudentPass123!",
+                "device_id": "dev-android-bbb",
+                "device_name": "Android (Pixel 9)",
+            },
+            format="json",
+        )
+        assert login_b.status_code == 200
+        token_b = login_b.data["access"]
+
+        # Device A's access token and refresh token are both rejected
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_a}")
+        me_a = self.client.get("/api/v1/me/")
+        assert me_a.status_code == 401
+        assert me_a.data["code"] == "device_session_revoked"
+
+        self.client.credentials()
+        ref_a = self.client.post(
+            "/api/v1/auth/refresh/", {"refresh": refresh_a}, format="json"
+        )
+        assert ref_a.status_code == 401
+        assert ref_a.data["code"] == "device_session_revoked"
+
+        # Device B works and can log a screenshot security event
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_b}")
+        assert self.client.get("/api/v1/me/").status_code == 200
+        evt = self.client.post(
+            "/api/v1/security/events/",
+            {
+                "event_type": "SCREENSHOT_ATTEMPT",
+                "screen_name": "exam/[id]",
+                "detail": "Screenshot detected on iOS",
+            },
+            format="json",
+        )
+        assert evt.status_code == 201
+        assert SecurityEvent.objects.filter(
+            event_type=SecurityEvent.EventType.SCREENSHOT_ATTEMPT
+        ).exists()
+
+        # Enable hard device lock -> Device C is blocked with 403
+        student = User.objects.get(email="student@mediq.local")
+        student.device_lock_enabled = True
+        student.save(update_fields=["device_lock_enabled"])
+
+        self.client.credentials()
+        login_c = self.client.post(
+            "/api/v1/auth/login/",
+            {
+                "email": "student@mediq.local",
+                "password": "StudentPass123!",
+                "device_id": "dev-ios-ccc",
+                "device_name": "iOS (iPad)",
+            },
+            format="json",
+        )
+        assert login_c.status_code == 403
+        assert SecurityEvent.objects.filter(
+            event_type=SecurityEvent.EventType.DEVICE_SWITCH_BLOCKED
+        ).exists()
+
+    def test_web_admin_portal_api_permissions_and_workflows(self):
+        # Non-staff student must be denied access to /api/v1/admin/*
+        self._auth_student()
+        assert self.client.get("/api/v1/admin/overview/").status_code == 403
+
+        # Sign in as admin
+        self.client.credentials()
+        admin_login = self.client.post(
+            "/api/v1/auth/login/",
+            {"email": "admin@mediq.local", "password": "AdminPass123!"},
+            format="json",
+        )
+        assert admin_login.status_code == 200
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {admin_login.data['access']}"
+        )
+
+        # Overview
+        ov = self.client.get("/api/v1/admin/overview/")
+        assert ov.status_code == 200
+        assert ov.data["questions"]["published"] == 10
+
+        # Create MCQ -> DRAFT -> cannot jump directly to PUBLISHED -> APPROVE -> PUBLISH
+        created = self.client.post(
+            "/api/v1/admin/questions/",
+            {
+                "stem": "Which cranial nerve mediates the efferent limb of the pupillary light reflex?",
+                "explanation": "Parasympathetic fibers of CN III (oculomotor nerve) constrict the pupil.",
+                "reference": "Neuroanatomy — Brainstem Reflexes",
+                "options": [
+                    {"label": "A", "text": "Optic nerve (CN II)", "is_correct": False, "display_order": 1},
+                    {"label": "B", "text": "Oculomotor nerve (CN III)", "is_correct": True, "display_order": 2},
+                ],
+            },
+            format="json",
+        )
+        assert created.status_code == 201
+        qid = created.data["id"]
+        assert created.data["status"] == "DRAFT"
+
+        bad_pub = self.client.post(
+            f"/api/v1/admin/questions/{qid}/transition/",
+            {"status": "PUBLISHED"},
+            format="json",
+        )
+        assert bad_pub.status_code == 400
+
+        approved = self.client.post(
+            f"/api/v1/admin/questions/{qid}/transition/",
+            {"status": "APPROVED"},
+            format="json",
+        )
+        assert approved.status_code == 200
+
+        published = self.client.post(
+            f"/api/v1/admin/questions/{qid}/transition/",
+            {"status": "PUBLISHED"},
+            format="json",
+        )
+        assert published.status_code == 200
+        assert published.data["status"] == "PUBLISHED"
+
+        # Reset device via admin API
+        users = self.client.get("/api/v1/admin/users/").data
+        student_row = next(u for u in users if u["email"] == "student@mediq.local")
+        reset = self.client.post(f"/api/v1/admin/users/{student_row['id']}/reset-device/")
+        assert reset.status_code == 200
+        assert reset.data["active_device_id"] == ""

@@ -63,7 +63,7 @@ export function MCQCard({
         </View>
       </View>
 
-      <Text style={[styles.stem, { color: colors.text }]}>{item.stem}</Text>
+      <Text selectable={false} style={[styles.stem, { color: colors.text }]}>{item.stem}</Text>
 
       <View style={{ marginTop: 14 }}>
         {item.options.map((opt) => {
@@ -113,7 +113,7 @@ export function MCQCard({
                   {opt.label}
                 </Text>
               </View>
-              <Text style={[styles.optionText, { color: colors.text }]}>
+              <Text selectable={false} style={[styles.optionText, { color: colors.text }]}>
                 {opt.text}
               </Text>
             </Pressable>
@@ -147,7 +147,7 @@ export function MCQCard({
               ? "Incorrect"
               : "Explanation"}
           </Text>
-          <Text style={[styles.explanationBody, { color: colors.text }]}>
+          <Text selectable={false} style={[styles.explanationBody, { color: colors.text }]}>
             {item.explanation || "No explanation provided yet."}
           </Text>
           {item.reference ? (

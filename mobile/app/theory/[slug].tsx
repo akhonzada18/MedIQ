@@ -14,6 +14,7 @@ import { apiRequest } from "../../src/api/client";
 import { ExamSessionDetail, TheoryArticleDetail } from "../../src/types/api";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { Card, PrimaryButton } from "../../src/components/UI";
+import { WatermarkOverlay } from "../../src/components/WatermarkOverlay";
 
 export default function TheoryReaderScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -53,10 +54,12 @@ export default function TheoryReaderScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <WatermarkOverlay />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
+      >
       <Text style={[styles.meta, { color: colors.primary }]}>
         {article.subject_name}
         {article.system_name ? ` · ${article.system_name}` : ""}
@@ -131,7 +134,8 @@ export default function TheoryReaderScreen() {
           style={{ marginTop: 16 }}
         />
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from apps.taxonomy.models import Exam
-from .models import UserProfile
+from .models import SecurityEvent, UserProfile
 
 User = get_user_model()
 
@@ -80,4 +80,22 @@ class ChangePasswordSerializer(serializers.Serializer):
 
     def validate_new_password(self, value):
         validate_password(value)
+        return value
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+    device_id = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
+    device_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+
+
+class SecurityEventCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SecurityEvent
+        fields = ("event_type", "device_id", "device_name", "screen_name", "detail")
+
+    def validate_event_type(self, value):
+        if value != SecurityEvent.EventType.SCREENSHOT_ATTEMPT:
+            raise serializers.ValidationError("Unsupported client security event type.")
         return value

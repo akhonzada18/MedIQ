@@ -57,7 +57,7 @@ export default function HomeDashboard() {
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
+        <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} />
       }
     >
       <Text style={[styles.greeting, { color: colors.text }]}>
